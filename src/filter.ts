@@ -2,6 +2,7 @@ export interface FilterMatcher {
 	pattern: string
 	regex: RegExp
 	specificity: number
+	level?: string
 }
 
 /**
@@ -16,14 +17,22 @@ export function parseDebugEnv(debug: string | undefined): FilterMatcher[] {
 		.filter(Boolean)
 		.map((pattern) => {
 			const isNegation = pattern.startsWith("-")
-			const cleanPattern = isNegation ? pattern.slice(1) : pattern
+			const withoutNegation = isNegation ? pattern.slice(1) : pattern
+
+			// Parse optional level: "pattern|level"
+			const pipeIndex = withoutNegation.lastIndexOf("|")
+			const hasLevel = pipeIndex !== -1
+			const cleanPattern = hasLevel ? withoutNegation.slice(0, pipeIndex) : withoutNegation
+			const level = hasLevel ? withoutNegation.slice(pipeIndex + 1) : undefined
+
 			const specificity = calculateSpecificity(cleanPattern)
 			const regex = patternToRegex(cleanPattern)
 
 			return {
-				pattern,
+				pattern: isNegation ? `-${cleanPattern}` : cleanPattern,
 				regex,
 				specificity,
+				level,
 			}
 		})
 		.sort((a, b) => b.specificity - a.specificity)
@@ -93,13 +102,14 @@ export function matchesFilter(name: string, matchers: FilterMatcher[]): boolean 
  *
  * Logic:
  * - No DEBUG set = use base level (default "info")
- * - Matched pattern = verbose ("trace")
+ * - Matched pattern with level (e.g., "app:*|debug") = use specified level
+ * - Matched pattern without level = verbose ("trace")
  * - Not matched = normal level (not silent!)
  *
  * @param name Logger name (e.g., "app:db:query")
  * @param matchers Parsed DEBUG patterns
  * @param defaultLevel Base level for non-matching namespaces (default "info")
- * @returns Log level ("trace" for matched, defaultLevel for unmatched)
+ * @returns Log level (specified level, "trace" for matched without level, defaultLevel for unmatched)
  */
 export function getLevelForName(
 	name: string,
@@ -109,8 +119,36 @@ export function getLevelForName(
 	if (matchers.length === 0) {
 		return defaultLevel
 	}
-	if (matchesFilter(name, matchers)) {
-		return "trace"
+
+	const match = getMatchingFilter(name, matchers)
+	if (!match) {
+		return defaultLevel
 	}
-	return defaultLevel
+
+	return match.level ?? "trace"
+}
+
+/**
+ * Find the most specific matching filter for a name
+ * @returns The matching FilterMatcher, or undefined if no match (or negation wins)
+ */
+export function getMatchingFilter(name: string, matchers: FilterMatcher[]): FilterMatcher | undefined {
+	if (matchers.length === 0) {
+		return undefined
+	}
+
+	let bestMatch: FilterMatcher | undefined
+	let matchedSpecificity = -1
+
+	for (const matcher of matchers) {
+		const isNegation = matcher.pattern.startsWith("-")
+		const matches = matcher.regex.test(name)
+
+		if (matches && matcher.specificity > matchedSpecificity) {
+			bestMatch = isNegation ? undefined : matcher
+			matchedSpecificity = matcher.specificity
+		}
+	}
+
+	return bestMatch
 }

@@ -1,6 +1,6 @@
-# gunshi-pino
+# gunsho11y
 
-> Gunshi plugin exposing pino logger with debug-style filtering
+> Opinionated omni observability (o11y) plugin for Gunshi
 
 ## Table of Contents
 
@@ -44,18 +44,18 @@ import { cli } from "gunshi"
 import pino from "gunshi-pino"
 
 const command = {
-  name: "app",
-  run: ctx => {
-    const log = ctx.extensions["gunshi-pino"].getLogger("app:db")
-    log.info("connected to database")
-    
-    const http = ctx.extensions["gunshi-pino"].getLogger("app:http")
-    http.debug({ port: 3000 }, "server started")
-  }
+	name: "app",
+	run: (ctx) => {
+		const log = ctx.extensions["gunshi-pino"].getLogger("app:db")
+		log.info("connected to database")
+
+		const http = ctx.extensions["gunshi-pino"].getLogger("app:http")
+		http.debug({ port: 3000 }, "server started")
+	},
 }
 
 await cli(process.argv.slice(2), command, {
-  plugins: [pino()]
+	plugins: [pino()],
 })
 ```
 
@@ -87,6 +87,19 @@ More specific patterns take precedence:
 DEBUG=-app:*,app:db node src/cli.ts
 ```
 
+Specify log levels per pattern with pipe syntax:
+
+```sh
+# Set app:db to debug level, http:* to warn level
+DEBUG=app:db|debug,http:*|warn node src/cli.ts
+
+# Mix patterns with and without levels (no level = trace)
+DEBUG=app:*|debug,telemetry node src/cli.ts
+
+# Combine with wildcards and specificity
+DEBUG=*|info,app:*|debug,app:db|trace node src/cli.ts
+```
+
 ### Redaction
 
 Redact sensitive fields from log output:
@@ -95,7 +108,7 @@ Redact sensitive fields from log output:
 import pino from "gunshi-pino"
 
 const plugin = pino({
-  redactions: ["password", "secret", "user.ssn", "headers.authorization"]
+	redactions: ["password", "secret", "user.ssn", "headers.authorization"],
 })
 ```
 
@@ -103,14 +116,14 @@ Add redactions dynamically:
 
 ```typescript
 const command = {
-  run: ctx => {
-    const ext = ctx.extensions["gunshi-pino"]
-    ext.addRedactions(["apiKey", "token"])
-    
-    const log = ext.getLogger("app")
-    log.info({ password: "secret123" }, "user login")
-    // {"level":30,"name":"app","password":"[Redacted]","msg":"user login"}
-  }
+	run: (ctx) => {
+		const ext = ctx.extensions["gunshi-pino"]
+		ext.addRedactions(["apiKey", "token"])
+
+		const log = ext.getLogger("app")
+		log.info({ password: "secret123" }, "user login")
+		// {"level":30,"name":"app","password":"[Redacted]","msg":"user login"}
+	},
 }
 ```
 
@@ -122,7 +135,7 @@ Enable pretty output for development:
 import pino from "gunshi-pino"
 
 const plugin = pino({
-  pretty: true
+	pretty: true,
 })
 ```
 
@@ -141,15 +154,15 @@ import pino from "gunshi-pino"
 import { NodeSDK } from "@opentelemetry/sdk-node"
 
 const sdk = new NodeSDK({
-  // ... other OTEL configuration
+	// ... other OTEL configuration
 })
 
 await sdk.start()
 
 const plugin = pino({
-  opentelemetry: {
-    sdk
-  }
+	opentelemetry: {
+		sdk,
+	},
 })
 ```
 
@@ -168,7 +181,7 @@ import pino from "gunshi-pino"
 
 // Use default hrtime.bigint implementation
 const plugin = pino({
-  timestamper: true
+	timestamper: true,
 })
 ```
 
@@ -178,7 +191,7 @@ Use the performance.now() implementation instead:
 import pino, { performanceTimestamp } from "gunshi-pino"
 
 const plugin = pino({
-  timestamper: performanceTimestamp
+	timestamper: performanceTimestamp,
 })
 ```
 
@@ -188,7 +201,7 @@ Provide a custom timestamper function:
 import pino from "gunshi-pino"
 
 const plugin = pino({
-  timestamper: () => Date.now() * 1_000_000 // milliseconds to nanoseconds
+	timestamper: () => Date.now() * 1_000_000, // milliseconds to nanoseconds
 })
 ```
 
@@ -203,28 +216,28 @@ Creates the gunshi-pino plugin.
 
 ```typescript
 interface PinoPluginOptions {
-  /** Redaction paths to apply */
-  redactions?: string[]
+	/** Redaction paths to apply */
+	redactions?: string[]
 
-  /** Custom log levels */
-  customLevels?: Record<string, number>
+	/** Custom log levels */
+	customLevels?: Record<string, number>
 
-  /** Base pino options */
-  pinoOptions?: pino.LoggerOptions
+	/** Base pino options */
+	pinoOptions?: pino.LoggerOptions
 
-  /** Enable pretty printing */
-  pretty?: boolean
+	/** Enable pretty printing */
+	pretty?: boolean
 
-  /** Override DEBUG env var */
-  debug?: string
+	/** Override DEBUG env var */
+	debug?: string
 
-  /** OpenTelemetry instrumentation */
-  opentelemetry?: {
-    sdk: NodeSDK
-  }
+	/** OpenTelemetry instrumentation */
+	opentelemetry?: {
+		sdk: NodeSDK
+	}
 
-  /** Add OpenTelemetry-compatible timestamp field (nanoseconds since epoch) */
-  timestamper?: (() => number) | boolean
+	/** Add OpenTelemetry-compatible timestamp field (nanoseconds since epoch) */
+	timestamper?: (() => number) | boolean
 }
 ```
 
@@ -234,14 +247,14 @@ The extension exposed via `ctx.extensions["gunshi-pino"]`.
 
 ```typescript
 interface PinoExtension {
-  /** Get a child logger with hierarchical name */
-  getLogger(name: string): pino.Logger
-  
-  /** The root logger instance */
-  logger: pino.Logger
-  
-  /** Add redaction paths dynamically */
-  addRedactions(paths: string[]): void
+	/** Get a child logger with hierarchical name */
+	getLogger(name: string): pino.Logger
+
+	/** The root logger instance */
+	logger: pino.Logger
+
+	/** Add redaction paths dynamically */
+	addRedactions(paths: string[]): void
 }
 ```
 
