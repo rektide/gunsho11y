@@ -55,7 +55,7 @@ describe("createPinoPlugin", () => {
 		const unmatched = extension.getLogger("other:db")
 
 		expect(matched.level).toBe("trace")
-		expect(unmatched.level).toBe("silent")
+		expect(unmatched.level).toBe("info")
 	})
 
 	it("respects DEBUG env var", async () => {
@@ -68,7 +68,7 @@ describe("createPinoPlugin", () => {
 		const unmatched = extension.getLogger("other:db")
 
 		expect(matched.level).toBe("trace")
-		expect(unmatched.level).toBe("silent")
+		expect(unmatched.level).toBe("info")
 	})
 
 	it("accepts custom levels", async () => {

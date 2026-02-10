@@ -18,6 +18,8 @@ export function createPinoPlugin(options: PinoPluginOptions = {}): ReturnType<ty
 			const debugEnv = debug ?? process.env.DEBUG
 			matchers = parseDebugEnv(debugEnv)
 
+			const baseLevel = pinoOptions.level ?? "info"
+
 			const loggerOptions: pino.LoggerOptions = {
 				...pinoOptions,
 				level: "trace",
@@ -70,7 +72,7 @@ export function createPinoPlugin(options: PinoPluginOptions = {}): ReturnType<ty
 						return child
 					}
 
-					const level = getLevelForName(name, matchers)
+					const level = getLevelForName(name, matchers, baseLevel)
 					child = logger.child({ name }, { level })
 					childLoggers.set(name, child)
 					return child

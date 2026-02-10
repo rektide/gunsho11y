@@ -87,15 +87,30 @@ export function matchesFilter(name: string, matchers: FilterMatcher[]): boolean 
 
 /**
  * Get the minimum log level for a name based on DEBUG filters
- * Returns 'silent' if filtered out, 'trace' if enabled
+ *
+ * DEBUG filtering should increase verbosity for matched namespaces,
+ * not create an allowlist that silences errors for non-matched namespaces.
+ *
+ * Logic:
+ * - No DEBUG set = use base level (default "info")
+ * - Matched pattern = verbose ("trace")
+ * - Not matched = normal level (not silent!)
+ *
+ * @param name Logger name (e.g., "app:db:query")
+ * @param matchers Parsed DEBUG patterns
+ * @param defaultLevel Base level for non-matching namespaces (default "info")
+ * @returns Log level ("trace" for matched, defaultLevel for unmatched)
  */
 export function getLevelForName(
 	name: string,
 	matchers: FilterMatcher[],
 	defaultLevel: string = "info"
 ): string {
+	if (matchers.length === 0) {
+		return defaultLevel
+	}
 	if (matchesFilter(name, matchers)) {
 		return "trace"
 	}
-	return "silent"
+	return defaultLevel
 }

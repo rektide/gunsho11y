@@ -90,12 +90,17 @@ describe("getLevelForName", () => {
 		expect(getLevelForName("app:db", matchers)).toBe("trace")
 	})
 
-	it("returns silent when does not match filter", () => {
+	it("returns default level when does not match filter", () => {
 		const matchers = parseDebugEnv("app:*")
-		expect(getLevelForName("other:db", matchers)).toBe("silent")
+		expect(getLevelForName("other:db", matchers)).toBe("info")
 	})
 
-	it("returns trace when no matchers", () => {
-		expect(getLevelForName("anything", [])).toBe("trace")
+	it("returns default level when no matchers", () => {
+		expect(getLevelForName("anything", [])).toBe("info")
+	})
+
+	it("respects custom default level", () => {
+		const matchers = parseDebugEnv("app:*")
+		expect(getLevelForName("other:db", matchers, "warn")).toBe("warn")
 	})
 })
